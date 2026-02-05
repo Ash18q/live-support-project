@@ -23,7 +23,7 @@
         
         /* Status & Typing */
         .status-dot { width: 10px; height: 10px; border-radius: 50%; background: #10b981; }
-        #typing-status { font-size: 12px; color: #6b7280; padding: 5px 25px; font-style: italic; }
+        #typing-status { font-size: 12px; color: #6b7280; padding: 5px 25px; font-style: italic; min-height: 20px; }
 
         /* Input */
         .input-box { padding: 20px; border-top: 1px solid var(--border); display: flex; gap: 10px; }
@@ -51,11 +51,12 @@
                 <option value="Offline">Offline</option>
             </select>
         </div>
+        <div id="ticket-id-display" style="padding:10px; background:#f0f0f0; font-size:12px; text-align:center; color:#555;">No Ticket Active</div>
         <div style="padding:15px; background:#eff6ff"><b>Bhardwaj</b><br><small>Active Now</small></div>
     </div>
 
     <div id="chat">
-        <div class="header">Chat: Bhardwaj <span style="font-size:12px; color:gray">Session: 00:25:00</span></div>
+        <div class="header">Chat: <span id="current-user">Bhardwaj</span> <span id="timer" style="font-size:12px; color:gray">Session: 00:00:00</span></div>
         <div id="scr"></div>
         <div id="typing-status"></div>
         <div class="input-box">
@@ -78,15 +79,29 @@
 
     <script src="/socket.io/socket.io.js"></script>
     <script>
-        const s = io();
+        // Online Connection Logic
+        const s = io(); // Render par auto-connect ke liye khali chhodna behtar hai
+        
         const scr = document.getElementById('scr');
         const tStatus = document.getElementById('typing-status');
+
+        // Connection Check
+        s.on('connect', () => {
+            console.log("Connected to Server!");
+            tStatus.innerHTML = "<span style='color:green'>● System Online</span>";
+            setTimeout(() => tStatus.innerHTML = "", 3000);
+        });
 
         function updateSt(v) { s.emit('update_status', v); }
 
         s.on('receive_by_admin', d => {
-            let content = d.type === 'text' ? d.content : `<img src="${d.content}" style="max-width:200px">`;
-            scr.innerHTML += `<div class="msg user-msg">${content}</div>`;
+            // Ticket ID update
+            if(d.ticket) {
+                document.getElementById('ticket-id-display').innerText = "Active Ticket: " + d.ticket;
+            }
+            
+            let content = d.type === 'text' ? d.content : `<img src="${d.content}" style="max-width:200px; border-radius:8px;">`;
+            scr.innerHTML += `<div class="msg user-msg"><b>User:</b><br>${content}</div>`;
             scr.scrollTop = scr.scrollHeight;
             tStatus.innerHTML = "";
         });
@@ -100,19 +115,47 @@
             const v = document.getElementById('rep').value;
             if(!v) return;
             s.emit('send_to_user', { content: v });
-            scr.innerHTML += `<div class="msg admin-msg">${v}</div>`;
+            scr.innerHTML += `<div class="msg admin-msg"><b>Me:</b><br>${v}</div>`;
             document.getElementById('rep').value = '';
             scr.scrollTop = scr.scrollHeight;
         }
 
-        function isTyping() { s.emit('typing', { isTyping: true }); setTimeout(() => s.emit('typing', { isTyping: false }), 2000); }
-        function toggle(el) { const c = el.nextElementSibling; c.style.display = c.style.display === 'block' ? 'none' : 'block'; }
+        // Typing logic
+        let typingTimer;
+        function isTyping() {
+            s.emit('typing', { isTyping: true });
+            clearTimeout(typingTimer);
+            typingTimer = setTimeout(() => s.emit('typing', { isTyping: false }), 2000);
+        }
+
+        function toggle(el) { 
+            const c = el.nextElementSibling; 
+            c.style.display = c.style.display === 'block' ? 'none' : 'block'; 
+        }
+        
         function useRep(t) { document.getElementById('rep').value = t; }
+        
         function addG() { 
             const n = prompt("Group Name:"); if(!n) return;
             const r = prompt("First Reply:"); if(!r) return;
-            document.getElementById('acc').innerHTML += `<div class="grp"><div class="grp-h" onclick="toggle(this)">📁 ${n}</div><div style="display:none"><div class="rep-item" onclick="useRep('${r}')">${r.substring(0,20)}...<span class="send-hint">USE</span></div></div></div>`;
+            document.getElementById('acc').innerHTML += `
+                <div class="grp">
+                    <div class="grp-h" onclick="toggle(this)">📁 ${n}</div>
+                    <div style="display:none">
+                        <div class="rep-item" onclick="useRep('${r}')">${r.substring(0,20)}...<span class="send-hint">USE</span></div>
+                    </div>
+                </div>`;
         }
+
+        // Simple Session Timer
+        let seconds = 0;
+        setInterval(() => {
+            seconds++;
+            let hrs = Math.floor(seconds / 3600).toString().padStart(2, '0');
+            let mins = Math.floor((seconds % 3600) / 60).toString().padStart(2, '0');
+            let secs = (seconds % 60).toString().padStart(2, '0');
+            document.getElementById('timer').innerText = `Session: ${hrs}:${mins}:${secs}`;
+        }, 1000);
     </script>
 </body>
 </html>
