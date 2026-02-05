@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Master Support Dashboard</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&display=swap" rel="stylesheet">
+    <style>
+        :root { --primary: #0084ff; --bg: #f9fafb; --border: #e5e7eb; }
+        body { margin: 0; font-family: 'Inter', sans-serif; display: flex; height: 100vh; background: var(--bg); }
+        
+        /* Layout */
+        #nav { width: 70px; background: #1f2937; display: flex; flex-direction: column; align-items: center; padding: 20px 0; gap: 25px; color: white; }
+        #sidebar { width: 300px; background: #fff; border-right: 1px solid var(--border); display: flex; flex-direction: column; }
+        #chat { flex: 1; display: flex; flex-direction: column; background: #fff; border-right: 1px solid var(--border); }
+        #replies { width: 340px; background: #fff; display: flex; flex-direction: column; }
+
+        /* UI Components */
+        .header { padding: 20px; border-bottom: 1px solid var(--border); font-weight: 600; display: flex; justify-content: space-between; align-items: center; }
+        #scr { flex: 1; padding: 20px; overflow-y: auto; background: var(--bg); display: flex; flex-direction: column; gap: 10px; }
+        .msg { max-width: 75%; padding: 12px; border-radius: 12px; font-size: 14px; }
+        .user-msg { align-self: flex-start; background: #fff; border: 1px solid var(--border); }
+        .admin-msg { align-self: flex-end; background: var(--primary); color: #fff; }
+        
+        /* Status & Typing */
+        .status-dot { width: 10px; height: 10px; border-radius: 50%; background: #10b981; }
+        #typing-status { font-size: 12px; color: #6b7280; padding: 5px 25px; font-style: italic; }
+
+        /* Input */
+        .input-box { padding: 20px; border-top: 1px solid var(--border); display: flex; gap: 10px; }
+        input { flex: 1; padding: 12px; border: 1px solid var(--border); border-radius: 8px; outline: none; }
+        .btn { background: var(--primary); color: #fff; border: none; padding: 10px 20px; border-radius: 8px; cursor: pointer; }
+
+        /* Quick Replies */
+        .grp { border-bottom: 1px solid #f3f4f6; }
+        .grp-h { padding: 12px 20px; cursor: pointer; font-size: 13px; font-weight: 600; background: #fafafa; }
+        .rep-item { padding: 10px 20px; font-size: 13px; cursor: pointer; border-bottom: 1px solid #f9fafb; position: relative; }
+        .rep-item:hover { background: #eff6ff; color: var(--primary); }
+        .send-hint { display: none; position: absolute; right: 10px; background: var(--primary); color: white; padding: 2px 5px; border-radius: 3px; font-size: 10px; }
+        .rep-item:hover .send-hint { display: block; }
+    </style>
+</head>
+<body>
+
+    <div id="nav"><div>💬</div><div>👤</div><div>⚙️</div></div>
+
+    <div id="sidebar">
+        <div class="header">Reception 
+            <select onchange="updateSt(this.value)" style="font-size:12px">
+                <option value="Online">Online</option>
+                <option value="Busy">Busy</option>
+                <option value="Offline">Offline</option>
+            </select>
+        </div>
+        <div style="padding:15px; background:#eff6ff"><b>Bhardwaj</b><br><small>Active Now</small></div>
+    </div>
+
+    <div id="chat">
+        <div class="header">Chat: Bhardwaj <span style="font-size:12px; color:gray">Session: 00:25:00</span></div>
+        <div id="scr"></div>
+        <div id="typing-status"></div>
+        <div class="input-box">
+            <input type="text" id="rep" placeholder="Type a message..." oninput="isTyping()">
+            <button class="btn" onclick="reply()">Send</button>
+        </div>
+    </div>
+
+    <div id="replies">
+        <div class="header">Quick Replies <button onclick="addG()">+</button></div>
+        <div id="acc" style="overflow-y:auto">
+            <div class="grp">
+                <div class="grp-h" onclick="toggle(this)">📁 Greetings <span>▼</span></div>
+                <div style="display:none">
+                    <div class="rep-item" onclick="useRep('Hello! How can I help?')">Hello! How can I help...<span class="send-hint">USE</span></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="/socket.io/socket.io.js"></script>
+    <script>
+        const s = io();
+        const scr = document.getElementById('scr');
+        const tStatus = document.getElementById('typing-status');
+
+        function updateSt(v) { s.emit('update_status', v); }
+
+        s.on('receive_by_admin', d => {
+            let content = d.type === 'text' ? d.content : `<img src="${d.content}" style="max-width:200px">`;
+            scr.innerHTML += `<div class="msg user-msg">${content}</div>`;
+            scr.scrollTop = scr.scrollHeight;
+            tStatus.innerHTML = "";
+        });
+
+        s.on('display_typing', d => {
+            if(d.isTyping) tStatus.innerHTML = "User is typing...";
+            else tStatus.innerHTML = "";
+        });
+
+        function reply() {
+            const v = document.getElementById('rep').value;
+            if(!v) return;
+            s.emit('send_to_user', { content: v });
+            scr.innerHTML += `<div class="msg admin-msg">${v}</div>`;
+            document.getElementById('rep').value = '';
+            scr.scrollTop = scr.scrollHeight;
+        }
+
+        function isTyping() { s.emit('typing', { isTyping: true }); setTimeout(() => s.emit('typing', { isTyping: false }), 2000); }
+        function toggle(el) { const c = el.nextElementSibling; c.style.display = c.style.display === 'block' ? 'none' : 'block'; }
+        function useRep(t) { document.getElementById('rep').value = t; }
+        function addG() { 
+            const n = prompt("Group Name:"); if(!n) return;
+            const r = prompt("First Reply:"); if(!r) return;
+            document.getElementById('acc').innerHTML += `<div class="grp"><div class="grp-h" onclick="toggle(this)">📁 ${n}</div><div style="display:none"><div class="rep-item" onclick="useRep('${r}')">${r.substring(0,20)}...<span class="send-hint">USE</span></div></div></div>`;
+        }
+    </script>
+</body>
+</html>

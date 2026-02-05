@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <style>
+        body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background: #e5ddd5; margin: 0; display: flex; justify-content: center; height: 100vh; }
+        #chat-container { width: 100%; max-width: 400px; background: #fff; display: flex; flex-direction: column; box-shadow: 0 10px 25px rgba(0,0,0,0.1); }
+        #header { background: #075e54; color: white; padding: 15px; font-weight: bold; text-align: center; }
+        #box { flex: 1; padding: 15px; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; }
+        
+        /* Chat Bubbles */
+        .msg { max-width: 80%; padding: 10px; border-radius: 10px; font-size: 14px; position: relative; }
+        .sent { align-self: flex-end; background: #dcf8c6; border-bottom-right-radius: 0; }
+        .received { align-self: flex-start; background: #ffffff; border: 1px solid #ddd; border-bottom-left-radius: 0; }
+        .chat-img { max-width: 100%; border-radius: 5px; margin-top: 5px; }
+
+        #input-area { padding: 10px; display: flex; background: #f0f0f0; align-items: center; }
+        input[type="text"] { flex: 1; padding: 10px; border: none; border-radius: 20px; outline: none; }
+        .btn { background: #075e54; color: white; border: none; padding: 10px 15px; border-radius: 50%; margin-left: 5px; cursor: pointer; }
+        .file-label { cursor: pointer; font-size: 20px; margin-right: 10px; color: #555; }
+    </style>
+</head>
+<body>
+    <div id="chat-container">
+        <div id="header">Live Support Helpdesk</div>
+        <div id="box"></div>
+        <div id="input-area">
+            <label class="file-label">📎<input type="file" id="f" style="display:none" onchange="sendImg(this)"></label>
+            <input type="text" id="in" placeholder="Type a message...">
+            <button class="btn" onclick="sendT()">➤</button>
+        </div>
+    </div>
+
+    <script src="/socket.io/socket.io.js"></script>
+    <script>
+        const s = io();
+        const box = document.getElementById('box');
+
+        function sendT() {
+            const v = document.getElementById('in').value;
+            if(!v) return;
+            s.emit('send_to_admin', { type: 'text', content: v });
+            box.innerHTML += `<div class="msg sent">${v}</div>`;
+            document.getElementById('in').value = '';
+            box.scrollTop = box.scrollHeight;
+        }
+
+        function sendImg(i) {
+            const r = new FileReader();
+            r.onload = e => {
+                const imgData = e.target.result;
+                s.emit('send_to_admin', { type: 'img', content: imgData });
+                // User ko khud ki bhejii hui image dikhana
+                box.innerHTML += `<div class="msg sent"><img src="${imgData}" class="chat-img"></div>`;
+                box.scrollTop = box.scrollHeight;
+            };
+            r.readAsDataURL(i.files[0]);
+        }
+
+        s.on('receive_by_user', d => {
+            box.innerHTML += `<div class="msg received"><b>Support:</b><br>${d.content}</div>`;
+            box.scrollTop = box.scrollHeight;
+        });
+    </script>
+</body>
+</html>
